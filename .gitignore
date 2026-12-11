@@ -1,0 +1,25 @@
+# Environnement virtuel
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Données confidentielles SP-03 (ne pas publier)
+data/raw/*.pdf
+data/raw/*.xlsx
+data/raw/*.png
+data/raw/LISEZMOI.txt
+!data/raw/.gitkeep
+
+# Sorties générées
+output/figures/*.png
+output/tables/*.csv
+output/calculs.xlsx
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
