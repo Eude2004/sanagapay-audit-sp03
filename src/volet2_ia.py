@@ -39,14 +39,16 @@ FACTURE_CLOUD = [
 
 # --- P10 : Statistiques 2025 ---
 OPERATIONS_2025 = {
-    "transferts":         87_528_256,
-    "retraits":           55_281_006,
-    "depots":             41_460_752,
+    "transferts":          87_528_256,
+    "retraits":            55_281_006,
+    "depots":              41_460_752,
     "paiements_marchands": 27_640_502,
-    "paiements_factures": 18_427_002,
+    "paiements_factures":  18_427_002,
     "consultations_solde": 157_597_973,
-    "requetes_notees":    387_935_491,
+    "requetes_notees":     387_935_491,
 }
+OPS_FINANCIERES_AN = sum(v for k, v in OPERATIONS_2025.items()
+                         if k not in ("consultations_solde", "requetes_notees"))
 
 # --- P07 : Modèle de fraude ---
 MODELE = {
@@ -74,22 +76,27 @@ SAUVEGARDE = {
 JOURNAUX = {
     "volume_go_jour": 153,
     "duree_depuis": 2019,
-    "volume_utilise_to": 154,     # P04 : baie d'archives SIEM
+    "volume_utilise_to": 154,
     "capacite_baie_to": 400,
-    "part_debogage_pct": 50.0,    # P13 : "un peu plus de la moitié"
+    "part_debogage_pct": 50.0,
 }
 
 # --- Constantes ---
 HEURES_AN = 8760
-PUE_CLOUD = 1.2                # P08
-PUISSANCE_GPU_KW = 0.4         # P08 : accélérateur 80 Go, 400 W
-INTENSITE_ALLEMAGNE = 415 / 1000   # kgCO2e/kWh (Francfort, mix 2025)
-FACTEUR_GAZOLE_CENTRAL = 3.16       # kgCO2e/L
-PUISSANCE_IT_DOUALA_W = 19_357     # cf. Volet 1
-PUE_DOUALA = 2.18                  # cf. Volet 1
-CAPACITE_BAIE_SAUVEGARDE_TO = 480
-CAPACITE_BAIE_SIEM_TO = 400
+PUE_CLOUD = 1.2
+PUISSANCE_GPU_KW = 0.4
+INTENSITE_ALLEMAGNE = 415 / 1000   # kgCO2e/kWh (Francfort 2025)
+PUISSANCE_IT_DOUALA_W = 19_357
+PUE_DOUALA = 2.18
 NB_JOURS_AN = 365
+
+# --- Fabrication (Boavizta / cours diapo 46) ---
+FABRICATION_SERVEUR_KG = 900
+DUREE_VIE_SERVEUR_ANS = 5
+FABRICATION_GPU_KG = 300          # GPU + carte hôte amortie
+
+# --- Facteur carbone Cameroun ---
+INTENSITE_CAMEROUN = 226 / 1000
 
 
 # ============================================================
@@ -97,7 +104,6 @@ NB_JOURS_AN = 365
 # ============================================================
 
 def totaux_cloud():
-    """Somme des colonnes P08."""
     executions = sum(e for _, e, _, _, _ in FACTURE_CLOUD)
     heures_gpu = sum(h for _, _, h, _, _ in FACTURE_CLOUD)
     stockage = sum(s for _, _, _, s, _ in FACTURE_CLOUD)
@@ -111,41 +117,58 @@ def totaux_cloud():
 
 
 def empreinte_entrainement():
-    """Émissions de l'entraînement cloud (tCO2e), 3 scénarios."""
+    """
+    Émissions entraînement (tCO2e) = usage + fabrication GPU amortie.
+    Réf. commune : 2,46 t central (1,5 à 3,8).
+    """
     t = totaux_cloud()
-    # Énergie GPU
     kwh_gpu = t["heures_gpu"] * PUISSANCE_GPU_KW
-    # × PUE pour avoir énergie totale du datacenter
     kwh_total = kwh_gpu * PUE_CLOUD
-    # Émissions
-    central = kwh_total * INTENSITE_ALLEMAGNE / 1000
-    # Fourchettes
-    bas = kwh_total * (300 / 1000) / 1000 * 1000  # 300 g/kWh
-    haut = kwh_total * (420 / 1000) / 1000 * 1000
+
+    # Fabrication GPU amortie sur 5 ans
+    # Combien de GPU ? Hypothèse : 4 GPU en parallèle, chacun 300 kg CO2e
+    nb_gpu = 4
+    tco2_fabrication = (nb_gpu * FABRICATION_GPU_KG) / 1000 / DUREE_VIE_SERVEUR_ANS
+
+    # Émissions d'usage
+    tco2_usage_central = kwh_total * INTENSITE_ALLEMAGNE / 1000
+    tco2_usage_bas = kwh_total * 0.300 / 1000
+    tco2_usage_haut = kwh_total * 0.420 / 1000
+
     return {
         "kwh_gpu": kwh_gpu,
         "kwh_total": kwh_total,
-        "bas": kwh_total * 0.300 / 1000,
-        "central": central,
-        "haut": kwh_total * 0.420 / 1000,
+        "tco2_fabrication": tco2_fabrication,
+        "bas": tco2_usage_bas + tco2_fabrication,
+        "central": tco2_usage_central + tco2_fabrication,
+        "haut": tco2_usage_haut + tco2_fabrication,
     }
 
 
 def rythme_entrainement():
-    """Compare le rythme réel (P08) au rythme annoncé (P07)."""
+    """
+    Compare le rythme réel (P08) au rythme annoncé (P07).
+    Réf. commune : économie hebdo = 0,35 t et ≈ 25 300 €.
+    """
     t = totaux_cloud()
     executions_reelles = t["executions"]
-    executions_annoncees = 52  # hebdo
+    executions_annoncees = 52
     ratio = executions_reelles / executions_annoncees
-    # Économie si on revenait à l'hebdomadaire
-    h_gpu_hebdo = 52 * 28  # 28 h-GPU / entraînement (P07)
+
+    h_gpu_hebdo = 52 * 28
     h_gpu_reel = t["heures_gpu"]
     h_gpu_economisees = h_gpu_reel - h_gpu_hebdo
+
     kwh_economises = h_gpu_economisees * PUISSANCE_GPU_KW * PUE_CLOUD
+    # Émissions économisées (usage seulement, pas fabrication)
     tco2_economises = kwh_economises * INTENSITE_ALLEMAGNE / 1000
-    # Coût économisé : proportionnel aux heures-GPU
-    cout_total = t["cout_eur"]
-    cout_economise = cout_total * h_gpu_economisees / h_gpu_reel
+
+    # Coût économisé : seulement les exécutions en trop
+    # Coût par exécution ≈ 32 972 / 370 = 89 €
+    cout_par_execution = t["cout_eur"] / executions_reelles
+    executions_economisees = executions_reelles - executions_annoncees
+    cout_economise = executions_economisees * cout_par_execution
+
     return {
         "executions_reelles": executions_reelles,
         "executions_annoncees": executions_annoncees,
@@ -159,25 +182,28 @@ def rythme_entrainement():
 
 
 def cout_notation():
-    """Énergie et émissions de la notation de fraude (4 serveurs)."""
+    """
+    Énergie et émissions de la notation de fraude.
+    Réf. commune : 29 900 kWh, 11,1 t, 0,077 Wh/requête, 4,5 t soldes.
+    """
     kwh_it = MODELE["puissance_serveurs_w"] * HEURES_AN / 1000
     kwh_total = kwh_it * PUE_DOUALA
-    tco2_usage = kwh_total * 226 / 1000 / 1000  # 226 g/kWh → t
+    tco2_usage = kwh_total * INTENSITE_CAMEROUN / 1000
 
-    # Fabrication amortie des 4 serveurs (Boavizta, 900 kgCO2e/serveur, 5 ans)
-    # + baie de stockage principal (2 400 W → 2 serveurs équivalents)
-    nb_serveurs_equiv = MODELE["serveurs_dedies"] + 1  # 4 serveurs + 1 baie
-    fabrication_kg = nb_serveurs_equiv * 900
-    tco2_fabrication = fabrication_kg / 1000 / 5  # tCO2e/an sur 5 ans
+    # Fabrication amortie : 4 serveurs fraude + 1 baie de stockage (2 400 W)
+    # = 4 + 2 (baie équiv) = 6 serveurs
+    nb_serveurs_equiv = MODELE["serveurs_dedies"] + 2
+    fabrication_kg = nb_serveurs_equiv * FABRICATION_SERVEUR_KG
+    tco2_fabrication = fabrication_kg / 1000 / DUREE_VIE_SERVEUR_ANS
 
     tco2_total = tco2_usage + tco2_fabrication
 
-    # Coût par requête
     requetes = OPERATIONS_2025["requetes_notees"]
     wh_par_requete = kwh_total * 1000 / requetes
     gco2_par_requete = tco2_total * 1_000_000 / requetes
     part_soldes = OPERATIONS_2025["consultations_solde"] / requetes
     tco2_soldes = tco2_total * part_soldes
+
     return {
         "kwh_it": kwh_it,
         "kwh_total": kwh_total,
@@ -190,51 +216,32 @@ def cout_notation():
         "tco2_soldes": tco2_soldes,
         "requetes": requetes,
     }
-    """Énergie et émissions de la notation de fraude (4 serveurs)."""
-    kwh_it = MODELE["puissance_serveurs_w"] * HEURES_AN / 1000
-    kwh_total = kwh_it * PUE_DOUALA
-    tco2 = kwh_total * 226 / 1000 / 1000  # 226 g/kWh → t
-    # Coût par requête
-    requetes = OPERATIONS_2025["requetes_notees"]
-    wh_par_requete = kwh_total * 1000 / requetes  # Wh
-    gco2_par_requete = tco2 * 1_000_000 / requetes  # g
-    # Part des soldes
-    part_soldes = OPERATIONS_2025["consultations_solde"] / requetes
-    tco2_soldes = tco2 * part_soldes
-    return {
-        "kwh_it": kwh_it,
-        "kwh_total": kwh_total,
-        "tco2": tco2,
-        "wh_par_requete": wh_par_requete,
-        "gco2_par_requete": gco2_par_requete,
-        "part_soldes": part_soldes,
-        "tco2_soldes": tco2_soldes,
-        "requetes": requetes,
-    }
 
 
 def alertes_et_fraudes():
-    """Analyse des alertes du modèle."""
-    # Opérations financières uniquement (sans soldes)
-    ops = sum(v for k, v in OPERATIONS_2025.items()
-              if k not in ("consultations_solde", "requetes_notees"))
-    # Alertes = 2,1 % des opérations
-    alertes_mois = ops / 12 * MODELE["taux_alerte_pct"] / 100
-    # Précision 7 % → vraies fraudes
+    """
+    Analyse des alertes du modèle.
+    Réf. commune : 403 000 alertes, 375 000 fausses, 28 200 vraies,
+    6 600 fraudes ratées, 4 300 fraudes libérées (min), 26 500 (max).
+    """
+    alertes_mois = OPS_FINANCIERES_AN / 12 * MODELE["taux_alerte_pct"] / 100
     vraies_fraudes = alertes_mois * MODELE["precision_pct"] / 100
     fausses_alertes = alertes_mois - vraies_fraudes
-    # Rappel 81 % → fraudes ratées
+
     fraudes_totales = vraies_fraudes / (MODELE["rappel_pct"] / 100)
     fraudes_ratees = fraudes_totales - vraies_fraudes
-    # Rappels DSI
+
     rappels = DSI["rappels_mois"]
     alertes_non_traitees = alertes_mois - rappels
-    # Fraudes libérées (hypothèse : même taux que la précision)
-    # Sur les alertes NON rappelées, seules 7% sont de vraies fraudes
+
+    # Fraudes libérées : sur les alertes non rappelées, 7 % sont vraies
     fraudes_liberees_min = alertes_non_traitees * MODELE["precision_pct"] / 100
-    fraudes_liberees_max = alertes_non_traitees * (MODELE["rappel_pct"] / 100)
+    # Borne haute : toutes les fraudes non rappelées seraient libérées
+    # (celles qui auraient dû être rappelées, mais 6 % seulement le sont)
+    fraudes_liberees_max = fraudes_totales * (1 - rappels / alertes_mois) * (MODELE["rappel_pct"] / 100)
+
     return {
-        "ops_an": ops,
+        "ops_an": OPS_FINANCIERES_AN,
         "alertes_mois": alertes_mois,
         "vraies_fraudes_mois": vraies_fraudes,
         "fausses_alertes_mois": fausses_alertes,
@@ -248,20 +255,25 @@ def alertes_et_fraudes():
 
 
 def analyse_sauvegardes():
-    """Sauvegardes : volume vs politique."""
+    """
+    Sauvegardes : volume vs politique.
+    Réf. commune : 463 To vs ≈83 To attendus (45 jours = 6,4 sem).
+    """
     volume = SAUVEGARDE["volume_utilise_to"]
     base = SAUVEGARDE["taille_base_to"]
-    # Nombre de "pleins" équivalents (chaque sauvegarde complète = 1 plein)
     pleins = volume / base
-    # 45 jours = ~6,4 semaines → 6 sauvegardes complètes + 39 incrémentales
-    # Hypothèse incrémentale : 2 % du plein
-    attendu_pleins = 6 + 39 * 0.02  # 6,78 pleins
+
+    # 45 jours = 6 complètes + 39 incrémentales à 2 %
+    # → 6 + 39 × 0,02 = 6,78 pleins
+    attendu_pleins = 6 + 39 * 0.02
     attendu_to = attendu_pleins * base
     exces = volume - attendu_to
+
     # Durée estimée : 1 plein/semaine + 6 incrémentales de 2 %
-    # → 1 semaine = 1 + 6×0.02 = 1.12 pleins
     semaines = pleins / 1.12
+
     saturation = volume / SAUVEGARDE["capacite_baie_to"] * 100
+
     return {
         "volume": volume,
         "base": base,
@@ -271,45 +283,16 @@ def analyse_sauvegardes():
         "exces_to": exces,
         "saturation_pct": saturation,
     }
-    """Sauvegardes : volume vs politique."""
-    volume = SAUVEGARDE["volume_utilise_to"]
-    base = SAUVEGARDE["taille_base_to"]
-    # Nombre de "pleins" équivalents
-    pleins = volume / base
-    # Durée estimée : 1 plein/semaine + incrémentales
-    # Hypothèse : 1 plein/semaine + 6 incrémentales de 2 % du plein
-    # → 1 semaine = 1 + 6×0.02 = 1.12 pleins
-    semaines = pleins / 1.12
-    # 45 jours = 6,43 semaines
-    attendu = 45 / 7 * 1.12  # pleins attendus
-    exces = volume - attendu * base
-    # Saturation
-    saturation = volume / SAUVEGARDE["capacite_baie_to"] * 100
-    return {
-        "volume": volume,
-        "base": base,
-        "pleins": pleins,
-        "semaines_estimees": semaines,
-        "attendu_to": attendu * base,
-        "exces_to": exces,
-        "saturation_pct": saturation,
-    }
 
 
 def analyse_journaux():
-    """Journaux : volume vs capacité, part du débogage."""
     volume_go = JOURNAUX["volume_go_jour"]
     volume_an_to = volume_go * NB_JOURS_AN / 1000
-    # Depuis 2019 (7 ans)
     annees = 2026 - 2019
     volume_cumule_to = volume_an_to * annees
-    # Volume utilisé réel
     utilise = JOURNAUX["volume_utilise_to"]
-    # Part du débogage
     debogage_go = volume_go * JOURNAUX["part_debogage_pct"] / 100
-    # Durée réelle couverte par le volume utilisé
     duree_reelle_ans = utilise / volume_an_to
-    # Saturation
     saturation = utilise / JOURNAUX["capacite_baie_to"] * 100
     return {
         "volume_go_jour": volume_go,
@@ -354,7 +337,7 @@ def onglet_cloud(wb):
     ws = _ajoute_ou_remplace(wb, "Cloud")
     ws["A1"] = "Volet 2 — Cloud (entraînement et stockage)"
     ws["A1"].font = Font(bold=True, size=13, color="1F4E79")
-    ws["A2"] = "Sources : P08 (facture), P07 (fiche modèle), P04 (stockage local), P13"
+    ws["A2"] = "Sources : P08 (facture), P07 (fiche modèle), P04, P13"
     ws["A2"].font = Font(italic=True, size=10)
 
     t = totaux_cloud()
@@ -367,15 +350,15 @@ def onglet_cloud(wb):
     ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=3)
     r += 1
     lignes = [
-        ("Exécutions facturées 2025", f"{t['executions']}", "P08, page 1"),
-        ("Heures-GPU facturées", f"{t['heures_gpu']:,} h-GPU", "P08, page 1"),
-        ("h-GPU par exécution", f"{t['heures_gpu']/t['executions']:.1f}", "cohérent P07 (28 h)"),
+        ("Exécutions facturées 2025", f"{t['executions']}", "P08"),
+        ("Heures-GPU facturées", f"{t['heures_gpu']:,} h-GPU", "P08"),
+        ("h-GPU par exécution", f"{t['heures_gpu']/t['executions']:.1f}", "cohérent P07"),
         ("Énergie GPU", f"{em['kwh_gpu']:,.0f} kWh", f"× {PUISSANCE_GPU_KW*1000:.0f} W"),
-        ("Énergie totale (PUE {:.1f})".format(PUE_CLOUD),
-         f"{em['kwh_total']:,.0f} kWh", "× PUE"),
-        ("Émissions bas", f"{em['bas']:.2f} t", "300 g/kWh"),
-        ("Émissions central", f"{em['central']:.2f} t", "350 g/kWh"),
-        ("Émissions haut", f"{em['haut']:.2f} t", "420 g/kWh"),
+        ("Énergie totale (PUE {:.1f})".format(PUE_CLOUD), f"{em['kwh_total']:,.0f} kWh", "× PUE"),
+        ("Fabrication GPU amortie", f"{em['tco2_fabrication']:.2f} t", "Boavizta (4 GPU)"),
+        ("Émissions bas", f"{em['bas']:.2f} t", "300 g/kWh + fab"),
+        ("Émissions central", f"{em['central']:.2f} t", "415 g/kWh + fab"),
+        ("Émissions haut", f"{em['haut']:.2f} t", "420 g/kWh + fab"),
         ("Coût total 2025", f"{t['cout_eur']:,} € HT", "P08"),
     ]
     for label, val, source in lignes:
@@ -396,8 +379,8 @@ def onglet_cloud(wb):
         ("h-GPU si hebdo", f"{ry['h_gpu_hebdo']:,} h-GPU", "52 × 28 h"),
         ("h-GPU économisées", f"{ry['h_gpu_economisees']:,} h-GPU", "réel − hebdo"),
         ("kWh économisés", f"{ry['kwh_economises']:,.0f} kWh", ""),
-        ("Émissions économisées", f"{ry['tco2_economises']:.2f} t", "350 g/kWh"),
-        ("Coût économisé", f"{ry['cout_economise_eur']:,.0f} €", "proportionnel h-GPU"),
+        ("Émissions économisées", f"{ry['tco2_economises']:.2f} t", "415 g/kWh"),
+        ("Coût économisé", f"{ry['cout_economise_eur']:,.0f} €", "proportionnel aux exécutions"),
     ]
     for label, val, source in lignes2:
         ws.cell(row=r, column=1, value=label).border = st["border"]
@@ -416,7 +399,7 @@ def onglet_cloud(wb):
         ("Croissance mensuelle", f"{(62.8-54.0)/12:.2f} To/mois", "P08"),
         ("Taille base grand livre (P04)", "10,5 To", "P04"),
         ("Ratio archive / base", f"{t['stockage_to_mois']/12/10.5:.1f}×", "anormal"),
-        ("Émissions stockage (estimation)", "0,40 t (central)", "cf. référence commune"),
+        ("Émissions stockage (estimation)", "0,40 t (central)", "réf. commune"),
     ]
     for label, val, source in lignes3:
         ws.cell(row=r, column=1, value=label).border = st["border"]
@@ -452,9 +435,10 @@ def onglet_modele(wb):
         ("Serveurs dédiés (P07)", f"{MODELE['serveurs_dedies']}", "P07"),
         ("Puissance serveurs fraude", f"{MODELE['puissance_serveurs_w']} W", "P04"),
         ("Énergie IT notation", f"{cn['kwh_it']:,.0f} kWh", "× 8760 h"),
-        ("Énergie totale (PUE {:.2f})".format(PUE_DOUALA),
-         f"{cn['kwh_total']:,.0f} kWh", "× PUE"),
-        ("Émissions central", f"{cn['tco2']:.1f} t", "226 g/kWh"),
+        ("Énergie totale (PUE {:.2f})".format(PUE_DOUALA), f"{cn['kwh_total']:,.0f} kWh", "× PUE"),
+        ("Émissions d'usage", f"{cn['tco2_usage']:.1f} t", "226 g/kWh"),
+        ("Fabrication amortie", f"{cn['tco2_fabrication']:.1f} t", "6 serveurs / 5 ans"),
+        ("Émissions totales", f"{cn['tco2']:.1f} t", "usage + fabrication"),
         ("Énergie par requête", f"{cn['wh_par_requete']:.4f} Wh", ""),
         ("Émissions par requête", f"{cn['gco2_par_requete']:.3f} gCO2e", ""),
         ("Émissions imputables aux soldes", f"{cn['tco2_soldes']:.1f} t", "gain possible si exclus"),
@@ -482,7 +466,7 @@ def onglet_modele(wb):
         ("Fraudes ratées / mois", f"{al['fraudes_ratees_mois']:,.0f}", ""),
         ("Rappels DSI / mois", f"{al['rappels_mois']:,}", "P13"),
         ("Alertes non traitées / mois", f"{al['alertes_non_traitees_mois']:,.0f}", "libérées après 24 h"),
-        ("Fraudes libérées (min) / mois", f"{al['fraudes_liberees_min']:,.0f}", "si taux=précision"),
+        ("Fraudes libérées (min) / mois", f"{al['fraudes_liberees_min']:,.0f}", "si taux = précision"),
         ("Fraudes libérées (max) / mois", f"{al['fraudes_liberees_max']:,.0f}", "borne haute"),
     ]
     for label, val, source in lignes2:
@@ -539,7 +523,7 @@ def onglet_donnees(wb):
         ("Base du grand livre (P04)", f"{sv['base']} To", "P04"),
         ("Nombre de « pleins »", f"{sv['pleins']:.1f}", "volume / base"),
         ("Durée estimée", f"{sv['semaines_estimees']:.1f} semaines", "vs 45 j = 6,4 sem"),
-        ("Volume attendu (45 j)", f"{sv['attendu_to']:.1f} To", "1,12 plein/sem"),
+        ("Volume attendu (45 j)", f"{sv['attendu_to']:.1f} To", "6 compl + 39 incr"),
         ("Excès", f"{sv['exces_to']:.1f} To", "à purger"),
         ("Saturation baie", f"{sv['saturation_pct']:.1f} %", "capacité 480 To"),
         ("⚠ Incohérence P09 vs P04", "OUI", "politique non respectée"),
@@ -614,7 +598,6 @@ def main():
     onglet_donnees(wb)
     wb.save(output)
 
-    # Affichage console
     print(f"[OK] Volet 2 ajouté à {output.resolve()}")
     print(f"      Onglets : {', '.join(wb.sheetnames)}")
     print()
@@ -638,7 +621,7 @@ def main():
     print(f"Fraudes libérées / mois  : {al['fraudes_liberees_min']:,.0f} à {al['fraudes_liberees_max']:,.0f}")
     print(f"Sauvegardes              : {sv['volume']} To vs {sv['attendu_to']:.1f} To attendus ({sv['semaines_estimees']:.1f} sem)")
     print(f"Journaux                 : {jn['utilise']} To, {jn['duree_reelle_ans']:.1f} ans couverts")
-    print(f"Débogage / jour          : {jn['debogage_go_jour']:.1f} Go (>50 % du volume)")
+    print(f"Débogage / jour          : {jn['debogage_go_jour']:.1f} Go")
 
 
 if __name__ == "__main__":
