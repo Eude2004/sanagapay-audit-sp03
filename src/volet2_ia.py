@@ -83,7 +83,7 @@ JOURNAUX = {
 HEURES_AN = 8760
 PUE_CLOUD = 1.2                # P08
 PUISSANCE_GPU_KW = 0.4         # P08 : accélérateur 80 Go, 400 W
-INTENSITE_ALLEMAGNE = 350 / 1000   # kgCO2e/kWh (central)
+INTENSITE_ALLEMAGNE = 415 / 1000   # kgCO2e/kWh (Francfort, mix 2025)
 FACTEUR_GAZOLE_CENTRAL = 3.16       # kgCO2e/L
 PUISSANCE_IT_DOUALA_W = 19_357     # cf. Volet 1
 PUE_DOUALA = 2.18                  # cf. Volet 1
@@ -162,6 +162,37 @@ def cout_notation():
     """Énergie et émissions de la notation de fraude (4 serveurs)."""
     kwh_it = MODELE["puissance_serveurs_w"] * HEURES_AN / 1000
     kwh_total = kwh_it * PUE_DOUALA
+    tco2_usage = kwh_total * 226 / 1000 / 1000  # 226 g/kWh → t
+
+    # Fabrication amortie des 4 serveurs (Boavizta, 900 kgCO2e/serveur, 5 ans)
+    # + baie de stockage principal (2 400 W → 2 serveurs équivalents)
+    nb_serveurs_equiv = MODELE["serveurs_dedies"] + 1  # 4 serveurs + 1 baie
+    fabrication_kg = nb_serveurs_equiv * 900
+    tco2_fabrication = fabrication_kg / 1000 / 5  # tCO2e/an sur 5 ans
+
+    tco2_total = tco2_usage + tco2_fabrication
+
+    # Coût par requête
+    requetes = OPERATIONS_2025["requetes_notees"]
+    wh_par_requete = kwh_total * 1000 / requetes
+    gco2_par_requete = tco2_total * 1_000_000 / requetes
+    part_soldes = OPERATIONS_2025["consultations_solde"] / requetes
+    tco2_soldes = tco2_total * part_soldes
+    return {
+        "kwh_it": kwh_it,
+        "kwh_total": kwh_total,
+        "tco2_usage": tco2_usage,
+        "tco2_fabrication": tco2_fabrication,
+        "tco2": tco2_total,
+        "wh_par_requete": wh_par_requete,
+        "gco2_par_requete": gco2_par_requete,
+        "part_soldes": part_soldes,
+        "tco2_soldes": tco2_soldes,
+        "requetes": requetes,
+    }
+    """Énergie et émissions de la notation de fraude (4 serveurs)."""
+    kwh_it = MODELE["puissance_serveurs_w"] * HEURES_AN / 1000
+    kwh_total = kwh_it * PUE_DOUALA
     tco2 = kwh_total * 226 / 1000 / 1000  # 226 g/kWh → t
     # Coût par requête
     requetes = OPERATIONS_2025["requetes_notees"]
@@ -199,8 +230,9 @@ def alertes_et_fraudes():
     rappels = DSI["rappels_mois"]
     alertes_non_traitees = alertes_mois - rappels
     # Fraudes libérées (hypothèse : même taux que la précision)
+    # Sur les alertes NON rappelées, seules 7% sont de vraies fraudes
     fraudes_liberees_min = alertes_non_traitees * MODELE["precision_pct"] / 100
-    fraudes_liberees_max = alertes_non_traitees
+    fraudes_liberees_max = alertes_non_traitees * (MODELE["rappel_pct"] / 100)
     return {
         "ops_an": ops,
         "alertes_mois": alertes_mois,
@@ -216,6 +248,29 @@ def alertes_et_fraudes():
 
 
 def analyse_sauvegardes():
+    """Sauvegardes : volume vs politique."""
+    volume = SAUVEGARDE["volume_utilise_to"]
+    base = SAUVEGARDE["taille_base_to"]
+    # Nombre de "pleins" équivalents (chaque sauvegarde complète = 1 plein)
+    pleins = volume / base
+    # 45 jours = ~6,4 semaines → 6 sauvegardes complètes + 39 incrémentales
+    # Hypothèse incrémentale : 2 % du plein
+    attendu_pleins = 6 + 39 * 0.02  # 6,78 pleins
+    attendu_to = attendu_pleins * base
+    exces = volume - attendu_to
+    # Durée estimée : 1 plein/semaine + 6 incrémentales de 2 %
+    # → 1 semaine = 1 + 6×0.02 = 1.12 pleins
+    semaines = pleins / 1.12
+    saturation = volume / SAUVEGARDE["capacite_baie_to"] * 100
+    return {
+        "volume": volume,
+        "base": base,
+        "pleins": pleins,
+        "semaines_estimees": semaines,
+        "attendu_to": attendu_to,
+        "exces_to": exces,
+        "saturation_pct": saturation,
+    }
     """Sauvegardes : volume vs politique."""
     volume = SAUVEGARDE["volume_utilise_to"]
     base = SAUVEGARDE["taille_base_to"]
