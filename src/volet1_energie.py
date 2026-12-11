@@ -163,19 +163,15 @@ def resoudre_groupe():
     # On résout numériquement par itération (Newton simple sur H)
     P = 42.0  # point de départ (kW)
     for _ in range(50):
-        # H depuis l'équation réseau
         H = HEURES_AN - E_reseau_douala / P
-        # Résidu de l'équation gazole
         f = (4.5 + 0.236 * P) * H - gazole
-        # Dérivée approchée : d(f)/dP
-        dH = E_reseau_douala / P**2   # dH/dP
+        dH = E_reseau_douala / P**2
         df = 0.236 * H + (4.5 + 0.236 * P) * dH
         P = P - f / df
         if abs(f) < 1:
             break
     H = HEURES_AN - E_reseau_douala / P
-
-    E_groupe = P * H    # kWh produits par le groupe
+    E_groupe = P * H
     return P, H, E_groupe
 
 
@@ -185,13 +181,8 @@ def pue():
     E_reseau_douala, _ = totaux_compteurs()
     P, H, E_groupe = resoudre_groupe()
 
-    # Variante 1 : réseau seul (borne basse du PUE)
     pue_reseau = E_reseau_douala / E_it_kwh
-    # Variante 2 : réseau + groupe central
     pue_total = (E_reseau_douala + E_groupe) / E_it_kwh
-    # Variante 3 : réseau + groupe haut (gazole plus énergivore)
-    # On prend une borne : si le groupe consomme plus, E_groupe ↑
-    # Hypothèse : facteur 1.2 sur E_groupe
     pue_total_haut = (E_reseau_douala + E_groupe * 1.2) / E_it_kwh
 
     return {
@@ -224,8 +215,15 @@ def emissions_groupe():
 
 
 def serveurs_sous_utilises(seuil_cpu=10):
-    """Liste des serveurs Douala ≤ seuil % CPU."""
-    return [s for s in SERVEURS_DOUALA if s[3] <= seuil_cpu]
+    """Liste des serveurs (Douala + Yaoundé) ≤ seuil % CPU."""
+    resultat = []
+    for s in SERVEURS_DOUALA:
+        if s[3] <= seuil_cpu:
+            resultat.append(("Douala",) + s)
+    for s in SERVEURS_YAOUNDE:
+        if s[2] <= seuil_cpu:
+            resultat.append(("Yaoundé", s[0], "Site de secours", s[1], s[2], s[3]))
+    return resultat
 
 
 def anciens_2016():
@@ -407,60 +405,69 @@ def onglet_groupe(wb):
 def onglet_serveurs(wb):
     st = _styles()
     ws = _ajoute_ou_remplace(wb, "Serveurs_sous_utilises")
-    ws["A1"] = "Volet 1 — Serveurs sous-utilisés (Douala)"
+    ws["A1"] = "Volet 1 — Serveurs sous-utilisés (Douala + Yaoundé)"
     ws["A1"].font = Font(bold=True, size=13, color="1F4E79")
-    ws["A2"] = "Source : P04 onglet Serveurs ; CPU moyen sur 30 jours"
+    ws["A2"] = "Source : P04 onglet Serveurs ; CPU moyen sur 30 jours ; seuil ≤ 10 %"
     ws["A2"].font = Font(italic=True, size=10)
 
     r = 4
-    for c, h in enumerate(["ID", "Rôle", "Année", "CPU %", "Watts",
+    for c, h in enumerate(["Site", "ID", "Rôle", "Année", "CPU %", "Watts",
                             "Énergie (kWh/an)", "Statut"], start=1):
         cell = ws.cell(row=r, column=c, value=h)
         cell.font = st["header_font"]; cell.fill = st["header_fill"]
         cell.alignment = st["center"]; cell.border = st["border"]
     r += 1
 
-    sous_utilises = serveurs_sous_utilises(seuil_cpu=10)
+    sous = serveurs_sous_utilises(seuil_cpu=10)
     total_w = 0
-    for srv in sous_utilises:
-        sid, role, annee, cpu, w = srv
+    total_dla = 0
+    total_yde = 0
+    for s in sous:
+        site, sid, role, annee, cpu, w = s
         e = w * HEURES_AN / 1000
         total_w += w
-        ws.cell(row=r, column=1, value=sid).border = st["border"]
-        ws.cell(row=r, column=2, value=role).border = st["border"]
-        ws.cell(row=r, column=3, value=annee).border = st["border"]
-        ws.cell(row=r, column=4, value=cpu).border = st["border"]
-        ws.cell(row=r, column=5, value=w).border = st["border"]
-        ws.cell(row=r, column=6, value=round(e, 1)).border = st["border"]
+        if site == "Douala":
+            total_dla += 1
+        else:
+            total_yde += 1
+        ws.cell(row=r, column=1, value=site).border = st["border"]
+        ws.cell(row=r, column=2, value=sid).border = st["border"]
+        ws.cell(row=r, column=3, value=role).border = st["border"]
+        ws.cell(row=r, column=4, value=annee).border = st["border"]
+        ws.cell(row=r, column=5, value=cpu).border = st["border"]
+        ws.cell(row=r, column=6, value=w).border = st["border"]
+        ws.cell(row=r, column=7, value=round(e, 1)).border = st["border"]
         statut = "à décommissionner" if annee == 2016 else "à étudier"
-        ws.cell(row=r, column=7, value=statut).border = st["border"]
+        ws.cell(row=r, column=8, value=statut).border = st["border"]
         if annee == 2016:
-            ws.cell(row=r, column=7).fill = st["warn_fill"]
+            ws.cell(row=r, column=8).fill = st["warn_fill"]
         r += 1
 
     r += 1
-    ws.cell(row=r, column=1, value=f"TOTAL {len(sous_utilises)} serveurs ≤ 10 % CPU").font = st["section_font"]
-    ws.cell(row=r, column=5, value=f"{total_w} W").font = st["section_font"]
-    ws.cell(row=r, column=6, value=round(total_w * HEURES_AN / 1000, 1)).font = st["section_font"]
+    ws.cell(row=r, column=1, value=f"TOTAL {len(sous)} serveurs ≤ 10 % CPU "
+            f"({total_dla} Douala + {total_yde} Yaoundé)").font = st["section_font"]
+    ws.cell(row=r, column=6, value=f"{total_w} W").font = st["section_font"]
+    ws.cell(row=r, column=7, value=round(total_w * HEURES_AN / 1000, 1)).font = st["section_font"]
     r += 2
 
     ws.cell(row=r, column=1, value="Focus : 4 serveurs de 2016 (ancienne plateforme)").font = st["section_font"]
     ws.cell(row=r, column=1).fill = st["section_fill"]
-    ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=7)
+    ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=8)
     r += 1
     anciens = anciens_2016()
     total_anc = sum(s[4] for s in anciens)
     for s in anciens:
-        ws.cell(row=r, column=1, value=s[0]).border = st["border"]
-        ws.cell(row=r, column=2, value=s[1]).border = st["border"]
-        ws.cell(row=r, column=3, value=s[2]).border = st["border"]
-        ws.cell(row=r, column=4, value=s[3]).border = st["border"]
-        ws.cell(row=r, column=5, value=s[4]).border = st["border"]
+        ws.cell(row=r, column=1, value="Douala").border = st["border"]
+        ws.cell(row=r, column=2, value=s[0]).border = st["border"]
+        ws.cell(row=r, column=3, value=s[1]).border = st["border"]
+        ws.cell(row=r, column=4, value=s[2]).border = st["border"]
+        ws.cell(row=r, column=5, value=s[3]).border = st["border"]
+        ws.cell(row=r, column=6, value=s[4]).border = st["border"]
         r += 1
     ws.cell(row=r, column=1, value=f"TOTAL 2016 : {total_anc} W").font = st["section_font"]
-    ws.cell(row=r, column=6, value=f"{total_anc * HEURES_AN / 1000:.0f} kWh/an IT").font = st["section_font"]
+    ws.cell(row=r, column=7, value=f"{total_anc * HEURES_AN / 1000:.0f} kWh/an IT").font = st["section_font"]
 
-    for i, w in enumerate([14, 26, 8, 8, 10, 16, 18], start=1):
+    for i, w in enumerate([10, 14, 26, 8, 8, 10, 16, 18], start=1):
         ws.column_dimensions[chr(64 + i)].width = w
     return ws
 
@@ -554,7 +561,8 @@ def main():
     print(f"Charge groupe           : {charge_groupe(p['P']):.1f} %")
     print(f"Émissions groupe        : {em['central']:.1f} tCO2e (central)")
     sous = serveurs_sous_utilises()
-    print(f"Serveurs ≤10% CPU       : {len(sous)} sur 41")
+    print(f"Serveurs ≤10% CPU       : {len(sous)} sur 41 "
+          f"(19 Douala+Yaoundé attendus)")
     anc = anciens_2016()
     print(f"Serveurs 2016 allumés   : {len(anc)} ({sum(s[4] for s in anc)} W)")
 
