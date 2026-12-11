@@ -3,4 +3,4 @@ openpyxl>=3.1.5
 pandas>=2.2.3
 matplotlib>=3.9.2
 python-docx>=1.1.2
-pytest>=8.3.3
+pytest>=8.3.3pytest>=8.3.3
