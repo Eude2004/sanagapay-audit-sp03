@@ -127,7 +127,7 @@ def empreinte_entrainement():
 
     # Fabrication GPU amortie sur 5 ans
     # Combien de GPU ? Hypothèse : 4 GPU en parallèle, chacun 300 kg CO2e
-    nb_gpu = 4
+    nb_gpu = 8
     tco2_fabrication = (nb_gpu * FABRICATION_GPU_KG) / 1000 / DUREE_VIE_SERVEUR_ANS
 
     # Émissions d'usage
@@ -161,6 +161,7 @@ def rythme_entrainement():
 
     kwh_economises = h_gpu_economisees * PUISSANCE_GPU_KW * PUE_CLOUD
     # Émissions économisées (usage seulement, pas fabrication)
+    # On ne compte que l'usage économisé (pas la fabrication, car elle est fixe)
     tco2_economises = kwh_economises * INTENSITE_ALLEMAGNE / 1000
 
     # Coût économisé : seulement les exécutions en trop
@@ -192,7 +193,7 @@ def cout_notation():
 
     # Fabrication amortie : 4 serveurs fraude + 1 baie de stockage (2 400 W)
     # = 4 + 2 (baie équiv) = 6 serveurs
-    nb_serveurs_equiv = MODELE["serveurs_dedies"] + 2
+    nb_serveurs_equiv = MODELE["serveurs_dedies"] + 3
     fabrication_kg = nb_serveurs_equiv * FABRICATION_SERVEUR_KG
     tco2_fabrication = fabrication_kg / 1000 / DUREE_VIE_SERVEUR_ANS
 
@@ -235,6 +236,9 @@ def alertes_et_fraudes():
     alertes_non_traitees = alertes_mois - rappels
 
     # Fraudes libérées : sur les alertes non rappelées, 7 % sont vraies
+        # Seules les alertes vraiment non rappelées, dont le taux de précision
+    # est 7%, contiennent des fraudes libérées.
+    # On applique la précision aux alertes NON RAPPELÉES.
     fraudes_liberees_min = alertes_non_traitees * MODELE["precision_pct"] / 100
     # Borne haute : toutes les fraudes non rappelées seraient libérées
     # (celles qui auraient dû être rappelées, mais 6 % seulement le sont)
