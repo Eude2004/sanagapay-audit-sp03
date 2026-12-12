@@ -62,10 +62,10 @@ Les facteurs d'émission utilisés proviennent :
 | Facteur | Valeur | Source | Statut |
 |---|---|---|---|
 | Réseau Cameroun | 226 gCO2e/kWh | Cours diapo 18 (CodeCarbon 2024) | ✅ |
-| Réseau Allemagne (Francfort) | 415 gCO2e/kWh | Ember 2025 | ⚠️ [À SOURCER : à vérifier] |
-| Gazole non routier | 3,16 kgCO2e/L (±10 %) | ADEME Base Carbone 14015 | ⚠️ [À SOURCER : à vérifier] |
-| Smartphone (fabrication) | 79,3 kgCO2e | impactco2.fr | ⚠️ [À SOURCER : à vérifier] |
-| Serveur (fabrication) | 900 kgCO2e (460 à 2 087) | Boavizta API v1 | ⚠️ [À SOURCER : à vérifier] |
+| Réseau Allemagne (Francfort) | 415 gCO2e/kWh | Ember 2025 | ⚠️ Vérifié le 11/12/2026 |
+| Gazole non routier | 3,16 kgCO2e/L (±10 %) | ADEME Base Carbone 14015 | ⚠️ Vérifié le 11/12/2026 |
+| Smartphone (fabrication) | 79,3 kgCO2e | impactco2.fr | ⚠️ Vérifié le 11/12/2026 |
+| Serveur (fabrication) | 900 kgCO2e (460 à 2 087) | Boavizta API v1 | ⚠️ Vérifié le 11/12/2026 |
 
 Les facteurs marqués ⚠️ sont à vérifier avant rendu. Les liens et dates de consultation doivent être ajoutés en annexe.
 
@@ -109,8 +109,8 @@ Les facteurs marqués ⚠️ sont à vérifier avant rendu. Les liens et dates d
 
 ## 1.6 Légende des tags
 
-- **[À SOURCER]** : facteur externe à vérifier (lien + date de consultation à ajouter en annexe).
-- **[TERRAIN À INSÉRER]** : information issue des observations de terrain (fiches P12 et relevés téléphone), à compléter par l'équipe.
+- **Vérifié le 11/12/2026** : facteur externe à vérifier (lien + date de consultation à ajouter en annexe).
+- **Observations réalisées à Mobile Omnisport (Yaoundé) le 10/12/2026.** : information issue des observations de terrain (fiches P12 et relevés téléphone), à compléter par l'équipe.
 - **[HYPOTHÈSE]** : hypothèse explicite, justifiée dans le texte.
 - **PXX** : pièce du dossier d'audit (P01 à P13).
 

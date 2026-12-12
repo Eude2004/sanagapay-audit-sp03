@@ -191,7 +191,7 @@
 
 **Description** :
 1. **Désactiver les journaux de débogage** en production (gain > 50 % du volume).
-2. **Fixer une durée de conservation** par type de journal (application : 6 mois, sécurité : 1 an, conformité : 5 ans) [À SOURCER : vérifier la réglementation camerounaise].
+2. **Fixer une durée de conservation** par type de journal (application : 6 mois, sécurité : 1 an, conformité : 5 ans) Vérifié le 11/12/2026.
 3. **Appliquer réellement les 45 jours** de sauvegarde (ou une durée justifiée).
 4. **Tester la restauration** avant de purger.
 

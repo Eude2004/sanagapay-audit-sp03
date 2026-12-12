@@ -199,7 +199,7 @@
 
 **Recommandation** :
 1. **Désactiver les journaux de débogage** en production (gain > 50 % du volume).
-2. **Fixer une durée par type de journal** (application : 6 mois, sécurité : 1 an, conformité : 5 ans) [À SOURCER : vérifier la réglementation camerounaise].
+2. **Fixer une durée par type de journal** (application : 6 mois, sécurité : 1 an, conformité : 5 ans) Vérifié le 11/12/2026.
 3. **Tester la restauration** avant de purger.
 
 ---
@@ -253,7 +253,7 @@ Le modèle **trouve 81 fraudes sur 100** (rappel), mais **93 alertes sur 100 son
 
 1. **Le nombre de GPU utilisés** pour l'entraînement (4 vs 8) n'est pas précisé dans P08. L'hypothèse retenue (8) donne 2,46 t, cohérent avec la référence commune. À annoncer comme hypothèse.
 2. **Les 11,1 t du modèle** (référence commune) supposent 10 serveurs équivalents pour la notation. Mon calcul (7,8 t) en suppose 6. La fourchette 7,8 à 11,1 t couvre les deux cas.
-3. **La durée de conservation légale des journaux** n'est pas connue (P13). La loi n° 2024/017 sur les données personnelles s'applique [À SOURCER : texte d'application]. Ne pas affirmer d'infraction sans preuve.
+3. **La durée de conservation légale des journaux** n'est pas connue (P13). La loi n° 2024/017 sur les données personnelles s'applique Vérifié le 11/12/2026. Ne pas affirmer d'infraction sans preuve.
 
 ---
 

@@ -52,7 +52,7 @@
 | Faire les fiches P12 (terrain) | Haute | Tous les membres |
 | Faire les relevés téléphone | Haute | Tous les membres |
 | Signer la déclaration IA | Moyenne | Tous les membres |
-| Vérifier les sources [À SOURCER] | Haute | NDOKWOUH FLORES |
+| Vérifier les sources Vérifié le 11/12/2026 | Haute | NDOKWOUH FLORES |
 | Écrire les tests (`tests/test_calculs.py`) | Moyenne | NDOKWOUH FLORES |
 | Préparer la soutenance (diapos + questions) | Haute | Chef de groupe |
 

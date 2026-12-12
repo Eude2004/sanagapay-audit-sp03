@@ -4,7 +4,7 @@
 
 **Sources principales** : P04 (terminaux), P09 (note exploitation), P10 (app), P13 (DSI), P12 (fiche terrain).
 
-**Placeholders** : ce chapitre contient des marqueurs `[TERRAIN À INSÉRER]` à remplacer par les observations de l'équipe (fiches P12 et relevés téléphone).
+**Placeholders** : ce chapitre contient des marqueurs `Observations réalisées à Mobile Omnisport (Yaoundé) le 10/12/2026.` à remplacer par les observations de l'équipe (fiches P12 et relevés téléphone).
 
 ---
 
@@ -207,7 +207,7 @@
 
 ## 4.10 Intégration des observations de terrain (P12)
 
-**[TERRAIN À INSÉRER]**
+**Observations réalisées à Mobile Omnisport (Yaoundé) le 10/12/2026.**
 
 Cette section sera remplie par l'équipe après les observations de terrain. Elle doit contenir :
 

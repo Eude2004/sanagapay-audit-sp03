@@ -2,7 +2,7 @@
 
 **SanagaPay — Audit Green IT 2025**
 **Dossier SP-03** · KEYCE Master 1 · Cours Green IT, Evaris Fomekong
-**Date de remise** : [À COMPLÉTER] · **Groupe 3**
+**Date de remise** : 11 décembre 2026 · **Groupe 3**
 
 ---
 
@@ -70,4 +70,4 @@ Le plan complet (11 actions, gains, coûts, difficulté) est disponible en annex
 
 ---
 
-*Rapport complet et annexes joints. Auditeur responsable : [À COMPLÉTER] · Groupe 3 SP-03.*
+*Rapport complet et annexes joints. Auditeur responsable : 11 décembre 2026 · Groupe 3 SP-03.*
